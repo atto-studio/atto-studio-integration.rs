@@ -1,0 +1,16 @@
+[package]
+name = "atto-studio-integration"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+resolver = "2"
+
+[dependencies]
+atto-studio = { git = "https://github.com/atto-studio/atto-studio.rs.git", rev = "d5d6173bdd5136388e71ab13bad3a8c8401199e7" }
+atto-harness = { git = "https://github.com/atto-studio/atto-harness.rs.git", rev = "36ec51c1e513bb35d51cc970bd0df821fb1884c9" }
+atto-agent = { git = "https://github.com/atto-studio/atto-agent.rs.git", rev = "1c919567b7e74220b0b5375fa4c9003f86ee1e45" }
+atto-studio-protocol = { git = "https://github.com/atto-studio/atto-studio-protocol.rs.git", rev = "0f5a6195a779e31abfe0983cf82263fa9314ea54" }
+atto-studio-models = { git = "https://github.com/atto-studio/atto-studio-models.rs.git", rev = "0501311c05dfab57dfebe73fb0b1ea67ccb220d0" }
+atto-studio-sandbox = { git = "https://github.com/atto-studio/atto-studio-sandbox.rs.git", rev = "2333ba4dfea296f5157ae01c07d900e5e26df76d" }

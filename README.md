@@ -4,7 +4,11 @@ End-to-end qualification for [Atto Studio](https://github.com/atto-studio), a na
 
 ## Status
 
-Design and bootstrap phase. The capabilities below are planned, not implemented or verified. No production release or passing CI is claimed.
+**Rust prototype.** The integration test combines six pinned Rust libraries in memory. It checks missing approval, a stale proposal, a fresh edit after closing a chat view and cancellation. The broader capabilities and acceptance criteria below remain design goals.
+
+## Local checks
+
+With stable Rust and Cargo installed, run `cargo test --all-targets` from the repository root. The first build fetches pinned Git dependencies.
 
 ## Scope and ownership
 
