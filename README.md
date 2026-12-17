@@ -16,6 +16,14 @@ Owns cross-repository compatibility evidence.
 - Editor, agent, terminal and toolchain scenarios
 - Explicit VERIFIED, FAILED and NOT_EXECUTED results
 
+## Security and correctness requirements
+
+Pin exact component revisions; do not equate queued or skipped CI with success. Record platform, commands, artifacts and failures.
+
+## Qualification criteria
+
+Exercise file, agent and terminal concurrency; test incompatible service versions and unavailable backends. Record exact revisions, commands, platform and actual outcomes. Unexecuted checks remain NOT_EXECUTED.
+
 ## First implementation milestone
 
 Execute a smoke scenario and record exact revisions and actual test outcomes.
@@ -39,4 +47,4 @@ Local-first, model-independent, explicit permissions, bounded resources, recover
 
 ## Contributing
 
-Use focused pull requests with tests and documented limitations. Do not claim support without execution evidence. Licensing and contribution policies will be established separately.
+Use focused pull requests with tests and documented limitations. Do not claim support without execution evidence. Licensing and contribution policies will be established separately. Public visibility is not a license grant. Report suspected vulnerabilities privately to maintainers; a dedicated disclosure channel is pending. Never commit credentials or private source.
