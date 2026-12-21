@@ -12,6 +12,7 @@ End-to-end qualification for [Atto Studio](https://github.com/atto-studio), a na
 - Raw result classification maps only completed exit-0 records with non-empty argv to `VERIFIED`; queued/skipped/cancelled/failed-to-start become `NOT_EXECUTED`, completed nonzero exits become `FAILED`.
 - In-process smoke scenarios cover file/agent/terminal concurrency, incompatible protocol-version rejection and an unavailable-backend path.
 - Deterministic Markdown report with pins, platform, commands, artifacts and separate NOT_EXECUTED totals.
+- The earlier prototype's six-repository in-memory review scenario is superseded by this crate's self-contained smoke scenarios plus per-crate tests (`atto-studio.rs`, `atto-harness.rs`, `atto-agent.rs`, `atto-studio-protocol.rs`, `atto-studio-models.rs`, `atto-studio-sandbox.rs`); this crate has no Git dependencies and runs standalone.
 
 ## Build and test
 
