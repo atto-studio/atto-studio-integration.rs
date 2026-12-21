@@ -4,7 +4,7 @@ End-to-end qualification for [Atto Studio](https://github.com/atto-studio), a na
 
 ## Status
 
-> Status: local hardened qualification evidence bookkeeping with explicit VERIFIED / FAILED / NOT_EXECUTED classification and smoke fixtures. Nothing is published; remote CI and non-host platforms are NOT_EXECUTED.
+> Status: local hardened qualification evidence bookkeeping with explicit VERIFIED / FAILED / NOT_EXECUTED classification and smoke fixtures. Nothing is published; Linux CI passed on GitHub Actions; Windows and other non-host platforms are NOT_EXECUTED.
 
 ## Implementation status
 
@@ -40,8 +40,8 @@ cargo test --all-targets --all-features
 | Tests: `cargo test --all-targets --all-features` | VERIFIED (7 passed, 0 failed) |
 | `attoc --check fixtures/atto/app.atto` | VERIFIED (passed) |
 | `attoc --check fixtures/atto/math.atto` | NOT_EXECUTED standalone: module file has no `main()` entrypoint |
-| GitHub Actions CI on remote runners | NOT_EXECUTED (workflow added; no remote run observed at verification time) |
-| Linux and Windows builds/tests | NOT_EXECUTED (not run) |
+| GitHub Actions CI on `ubuntu-latest` | VERIFIED (run 50700521707 passed for revision `7ee997cf46e1062c381c21a1f1958db59b744e98`) |
+| Windows builds/tests | NOT_EXECUTED (no Windows runner configured) |
 
 ## Known limitations and non-claims
 
