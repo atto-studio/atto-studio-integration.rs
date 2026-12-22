@@ -1,0 +1,8 @@
+use namespace additive;
+
+fnc triple(int x): int {
+  return x + x + x;
+}
+pub fnc tripled(int x): int {
+  return triple(x);
+}
