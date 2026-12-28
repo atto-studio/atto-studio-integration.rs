@@ -1,0 +1,135 @@
+{
+  "schema_version": 1,
+  "platform": "macos_arm64",
+  "integrator_revision": "ffffffffffffffffffffffffffffffffffffffff",
+  "generated_at_ms": 1700000000000,
+  "pins": [
+    {
+      "component": "atto-studio.rs",
+      "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "repository": "https://github.com/atto-studio/atto-studio.rs"
+    },
+    {
+      "component": "atto-harness.rs",
+      "revision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "repository": "https://github.com/atto-studio/atto-harness.rs"
+    },
+    {
+      "component": "atto-agent.rs",
+      "revision": "cccccccccccccccccccccccccccccccccccccccc",
+      "repository": "https://github.com/atto-studio/atto-agent.rs"
+    },
+    {
+      "component": "atto-studio-protocol.rs",
+      "revision": "dddddddddddddddddddddddddddddddddddddddd",
+      "repository": "https://github.com/atto-studio/atto-studio-protocol.rs"
+    },
+    {
+      "component": "atto-lang",
+      "revision": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "repository": "https://github.com/atto-lang/atto-lang"
+    }
+  ],
+  "outcomes": [
+    {
+      "scenario_id": "file-concurrency",
+      "component": "atto-studio.rs",
+      "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "state": "completed",
+      "exit_code": 0,
+      "command": [
+        "atto-integration",
+        "smoke",
+        "files"
+      ],
+      "artifacts": [
+        "logs/file-concurrency.txt"
+      ],
+      "detail": "concurrent writes preserved"
+    },
+    {
+      "scenario_id": "agent-smoke",
+      "component": "atto-agent.rs",
+      "revision": "cccccccccccccccccccccccccccccccccccccccc",
+      "state": "completed",
+      "exit_code": 0,
+      "command": [
+        "atto-integration",
+        "smoke",
+        "agent"
+      ],
+      "artifacts": [],
+      "detail": "bundled atto fixtures verified"
+    },
+    {
+      "scenario_id": "terminal-concurrency",
+      "component": "atto-studio.rs",
+      "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "state": "completed",
+      "exit_code": 0,
+      "command": [
+        "atto-integration",
+        "smoke",
+        "terminal"
+      ],
+      "artifacts": [],
+      "detail": "concurrent terminal lines preserved"
+    },
+    {
+      "scenario_id": "protocol-incompatible-version",
+      "component": "atto-studio-protocol.rs",
+      "revision": "dddddddddddddddddddddddddddddddddddddddd",
+      "state": "completed",
+      "exit_code": 0,
+      "command": [
+        "atto-integration",
+        "smoke",
+        "protocol"
+      ],
+      "artifacts": [],
+      "detail": "incompatible major rejected"
+    },
+    {
+      "scenario_id": "backend-unavailable",
+      "component": "atto-harness.rs",
+      "revision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "state": "failed_to_start",
+      "exit_code": null,
+      "command": [
+        "atto-integration",
+        "smoke",
+        "backend"
+      ],
+      "artifacts": [],
+      "detail": "backend unavailable; not executed"
+    },
+    {
+      "scenario_id": "queued-ci",
+      "component": "atto-studio.rs",
+      "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "state": "queued",
+      "exit_code": null,
+      "command": [
+        "atto-integration",
+        "smoke",
+        "ci"
+      ],
+      "artifacts": [],
+      "detail": "queued job is not verified"
+    },
+    {
+      "scenario_id": "skipped-ci",
+      "component": "atto-studio.rs",
+      "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "state": "skipped",
+      "exit_code": null,
+      "command": [
+        "atto-integration",
+        "smoke",
+        "ci"
+      ],
+      "artifacts": [],
+      "detail": "skipped job is not verified"
+    }
+  ]
+}

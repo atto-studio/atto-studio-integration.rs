@@ -1,166 +1,159 @@
-//! External integration tests spanning all six crates.
+//! Contract tests for the public surface of `atto-studio-integration`.
 //!
-//! The inline test in `src/lib.rs` pins one scenario. These tests pin the
-//! composition itself: the full agent loop (scripted model → harness →
-//! protocol patch → sandbox approval → buffer) and the loop's termination
-//! conditions, driven from outside the crate the way an application would.
+//! These pin the crate's own contract — revision pinning, honest verdict
+//! classification, protocol compatibility, the platform matrix and the
+//! bundled evidence fixture — from outside the crate, the way an
+//! application would use it. The earlier version of this file imported
+//! sibling crates (`atto_agent`, `atto_harness`, `atto_studio`, …) that
+//! this crate does not depend on, so it could never compile here; the
+//! cross-crate composition is exercised by each sibling crate's own
+//! tests, not by this evidence-bookkeeping crate.
 
-use atto_agent::Session;
-use atto_harness::{propose, Stop};
-use atto_studio::{Buffer, Rejection, Tab};
-use atto_studio_models::Scripted;
-use atto_studio_protocol::{Conflict, Patch};
-use atto_studio_sandbox::Approval;
+use atto_studio_integration::{
+    build_report, classify, default_scenarios, load_fixture_bundle, protocol_compatible,
+    validate_revision, ComponentPin, EvidenceBundle, IntegrationError, Platform, RawOutcome,
+    RawState, Verdict, EVIDENCE_SCHEMA_VERSION, MAX_ARGV, MAX_ARTIFACTS, MAX_DETAIL_BYTES,
+    MAX_PINS, MAX_RESULTS,
+};
 
-/// Run one proposal through the harness and apply it if reviewed.
-///
-/// `Ok(())` means the buffer committed the patch. `Err((stop, None))` means
-/// the harness stopped before producing a patch; `Err((_, Some(rejection)))`
-/// means a patch was produced but the buffer rejected it.
-fn reviewed_apply(
-    session: &Session,
-    model: &mut impl Iterator<Item = String>,
-    buffer: &mut Buffer,
-    budget: &mut usize,
-) -> Result<(), (Stop, Option<Rejection>)> {
-    let patch = match propose(model, 7, buffer.snapshot().1, session.active(), budget, 20) {
-        Ok(patch) => patch,
-        Err(stop) => return Err((stop, None)),
-    };
-    let grant = Approval::reviewed(patch.document, patch.revision, patch.replacement.clone());
-    match buffer.apply(patch, Some(grant)) {
-        Ok(()) => Ok(()),
-        Err(rejection) => Err((Stop::Empty, Some(rejection))),
+fn sha(ch: char) -> String {
+    std::iter::repeat(ch).take(40).collect()
+}
+
+fn raw(scenario: &str, component: &str, revision: &str, state: RawState) -> RawOutcome {
+    RawOutcome {
+        scenario_id: scenario.to_owned(),
+        component: component.to_owned(),
+        revision: revision.to_owned(),
+        state,
+        exit_code: None,
+        command: vec!["atto-integration".to_owned(), "smoke".to_owned()],
+        artifacts: Vec::new(),
+        detail: "detail".to_owned(),
     }
 }
 
 #[test]
-fn full_loop_converges_a_document() {
-    let mut session = Session::default();
-    session.attach();
-    let mut buffer = Buffer::open(7, "start".into(), 20);
-    let mut budget = 3;
-    let mut model = Scripted(Some("step-1".into()));
+fn limits_and_schema_version_are_pinned() {
+    assert_eq!(EVIDENCE_SCHEMA_VERSION, 1);
+    assert_eq!(MAX_PINS, 64);
+    assert_eq!(MAX_RESULTS, 256);
+    assert_eq!(MAX_ARGV, 32);
+    assert_eq!(MAX_DETAIL_BYTES, 512);
+    assert_eq!(MAX_ARTIFACTS, 32);
+}
 
-    // First reviewed proposal lands.
-    assert!(matches!(reviewed_apply(&session, &mut model, &mut buffer, &mut budget), Ok(())));
-    assert_eq!(buffer.snapshot(), (7, 1, "step-1"));
+#[test]
+fn platform_matrix_has_six_entries_and_host_is_in_it() {
+    let matrix = Platform::matrix();
+    assert_eq!(matrix.len(), 6);
+    assert!(matrix.contains(&Platform::host()));
+    assert_eq!(matrix[0], Platform::MacosArm64);
+    assert_eq!(matrix[5], Platform::WindowsArm64);
+}
 
-    // The scripted model is now exhausted: the loop stops with Empty.
-    assert_eq!(
-        reviewed_apply(&session, &mut model, &mut buffer, &mut budget),
-        Err((Stop::Empty, None))
+#[test]
+fn verdict_labels_are_stable() {
+    assert_eq!(Verdict::Verified.label(), "VERIFIED");
+    assert_eq!(Verdict::Failed.label(), "FAILED");
+    assert_eq!(Verdict::NotExecuted.label(), "NOT_EXECUTED");
+    assert_eq!(Verdict::Verified.to_string(), "VERIFIED");
+}
+
+#[test]
+fn revisions_must_be_full_lowercase_git_shas() {
+    validate_revision(&sha('a')).expect("valid");
+    validate_revision("0123456789abcdef0123456789abcdef01234567").expect("valid");
+    for bad in [
+        "",
+        "main",
+        "v1.0.0",
+        &sha('a')[..39],
+        &"A".repeat(40),
+        &"g".repeat(40),
+    ] {
+        assert_eq!(
+            validate_revision(bad).expect_err("bad revision"),
+            IntegrationError::InvalidRevision,
+            "{bad}"
+        );
+    }
+}
+
+#[test]
+fn classification_is_fail_closed() {
+    let rev = sha('a');
+    let mut ok = raw("s", "comp", &rev, RawState::Completed);
+    ok.exit_code = Some(0);
+    assert_eq!(classify(&ok).expect("ok"), Verdict::Verified);
+    ok.exit_code = Some(2);
+    assert_eq!(classify(&ok).expect("failed"), Verdict::Failed);
+    ok.exit_code = None;
+    assert!(
+        classify(&ok).is_err(),
+        "completed without exit code must fail"
     );
+    for state in [
+        RawState::Queued,
+        RawState::Skipped,
+        RawState::Cancelled,
+        RawState::FailedToStart,
+    ] {
+        let mut item = raw("s", "comp", &rev, state);
+        item.exit_code = Some(0);
+        assert_eq!(classify(&item).expect("not executed"), Verdict::NotExecuted);
+    }
+}
 
-    // Detaching does not cancel; only cancel() does.
-    session.detach();
-    let mut model = Scripted(Some("step-2".into()));
-    assert!(matches!(reviewed_apply(&session, &mut model, &mut buffer, &mut budget), Ok(())));
-    assert_eq!(buffer.snapshot(), (7, 2, "step-2"));
+#[test]
+fn protocol_compatibility_requires_same_major_and_no_newer_minor() {
+    assert!(protocol_compatible("1.2", "1.2").expect("same"));
+    assert!(protocol_compatible("1.2", "1.0").expect("older minor"));
+    assert!(!protocol_compatible("1.2", "1.3").expect("newer minor"));
+    assert!(!protocol_compatible("1.2", "2.0").expect("newer major"));
+    assert!(!protocol_compatible("1.2", "0.9").expect("older major"));
+    assert!(protocol_compatible("1.2", "bad").is_err());
+    assert!(protocol_compatible("1.2.3", "1.2").is_err());
+}
 
-    // Cancellation latches: no further proposals, whatever else happens.
-    session.cancel();
-    let mut model = Scripted(Some("never".into()));
+#[test]
+fn fixture_bundle_builds_a_report() {
+    let bundle: EvidenceBundle = load_fixture_bundle().expect("fixture bundle");
+    assert_eq!(bundle.schema_version, EVIDENCE_SCHEMA_VERSION);
+    let report = build_report(&bundle).expect("report from fixture");
+    assert_eq!(report.schema_version, EVIDENCE_SCHEMA_VERSION);
+    assert_eq!(report.results.len(), bundle.outcomes.len());
     assert_eq!(
-        reviewed_apply(&session, &mut model, &mut buffer, &mut budget),
-        Err((Stop::Cancelled, None))
+        report.summary(),
+        (
+            report.count(Verdict::Verified),
+            report.count(Verdict::Failed),
+            report.count(Verdict::NotExecuted)
+        )
     );
-    assert_eq!(buffer.snapshot(), (7, 2, "step-2"));
+    assert!(report
+        .to_markdown()
+        .starts_with("# Atto Studio integration qualification report"));
 }
 
 #[test]
-fn budget_starvation_stops_the_loop() {
-    let session = Session::default();
-    let mut buffer = Buffer::open(7, String::new(), 20);
-    let mut budget = 0;
-    let mut model = Scripted(Some("unproposed".into()));
+fn default_scenarios_are_valid_and_nonempty() {
+    let scenarios = default_scenarios();
+    assert!(!scenarios.is_empty());
+    for scenario in &scenarios {
+        scenario.validate().expect("default scenario validates");
+        assert!(!scenario.command.is_empty());
+    }
+}
+
+#[test]
+fn component_pins_reject_wrong_repository() {
+    let pin = ComponentPin::new("x", &sha('a'), "https://github.com/atto-studio/x").expect("pin");
+    pin.validate().expect("valid pin");
     assert_eq!(
-        reviewed_apply(&session, &mut model, &mut buffer, &mut budget),
-        Err((Stop::Budget, None))
-    );
-    assert_eq!(buffer.snapshot(), (7, 0, ""), "starved loop changes nothing");
-}
-
-#[test]
-fn unreviewed_patches_never_reach_the_buffer() {
-    let session = Session::default();
-    let mut buffer = Buffer::open(7, "base".into(), 20);
-    let mut budget = 1;
-    let mut model = Scripted(Some("pending".into()));
-    let patch = propose(&mut model, 7, 0, session.active(), &mut budget, 20).unwrap();
-
-    assert_eq!(buffer.apply(patch.clone(), None), Err(Rejection::Denied));
-    // A second denial with the same coordinates is still a denial.
-    assert_eq!(buffer.apply(patch, None), Err(Rejection::Denied));
-    assert_eq!(buffer.snapshot(), (7, 0, "base"));
-}
-
-#[test]
-fn oversized_proposal_is_stopped_by_the_harness_not_the_buffer() {
-    let session = Session::default();
-    let mut buffer = Buffer::open(7, String::new(), 20);
-    let mut budget = 1;
-    let mut model = Scripted(Some("x".repeat(21)));
-    // The harness ceiling (20) rejects before the buffer's limit (20) matters.
-    assert_eq!(
-        reviewed_apply(&session, &mut model, &mut buffer, &mut budget),
-        Err((Stop::TooLarge, None))
-    );
-    assert_eq!(buffer.snapshot(), (7, 0, ""));
-}
-
-#[test]
-fn human_and_agent_edits_alternate_cleanly() {
-    let mut session = Session::default();
-    let mut buffer = Buffer::open(7, "v0".into(), 20);
-    let mut budget = 2;
-
-    // Human edits locally.
-    buffer.edit("v1-human".into()).unwrap();
-    assert_eq!(buffer.snapshot(), (7, 1, "v1-human"));
-
-    // Agent proposes against the stale revision 0: reviewed, but stale.
-    let mut model = Scripted(Some("v1-agent".into()));
-    let patch = propose(&mut model, 7, 0, session.active(), &mut budget, 20).unwrap();
-    let grant = Approval::reviewed(7, 0, "v1-agent".into());
-    assert_eq!(
-        buffer.apply(patch, Some(grant)),
-        Err(Rejection::Conflict(Conflict::Stale))
-    );
-    assert_eq!(buffer.snapshot(), (7, 1, "v1-human"));
-
-    // Agent re-proposes against revision 1 and it commits.
-    let mut model = Scripted(Some("v2-agent".into()));
-    let patch = propose(&mut model, 7, 1, session.active(), &mut budget, 20).unwrap();
-    let grant = Approval::reviewed(7, 1, "v2-agent".into());
-    buffer.apply(patch, Some(grant)).unwrap();
-    assert_eq!(buffer.snapshot(), (7, 2, "v2-agent"));
-}
-
-#[test]
-fn tabs_route_documents_without_conflating_them() {
-    // Tab identity is part of the routing contract: same id, different tab.
-    let tabs = [Tab::File(7), Tab::Chat(7), Tab::Terminal(7)];
-    assert_eq!(tabs[0], Tab::File(7));
-    assert_ne!(tabs[0], tabs[1]);
-    assert_ne!(tabs[1], tabs[2]);
-}
-
-#[test]
-fn patch_vocabulary_round_trips_through_the_stack() {
-    // A patch produced by the harness carries exactly the coordinates the
-    // buffer and approval use; prove it end to end with one value.
-    let mut model = Scripted(Some("payload".into()));
-    let mut budget = 1;
-    let patch: Patch = propose(&mut model, 9, 4, true, &mut budget, 4096).unwrap();
-    assert_eq!(patch.document, 9);
-    assert_eq!(patch.revision, 4);
-    assert_eq!(patch.replacement, "payload");
-    let mut buffer = Buffer::open(9, String::new(), 4096);
-    buffer.edit("base".into()).unwrap(); // revision now 1; patch targets 4 → stale
-    let grant = Approval::reviewed(9, 4, "payload".into());
-    assert_eq!(
-        buffer.apply(patch, Some(grant)),
-        Err(Rejection::Conflict(Conflict::Stale))
+        ComponentPin::new("x", &sha('a'), "https://evil.example/x")
+            .expect_err("host")
+            .code(),
+        "INTEGRATION_INVALID_PIN"
     );
 }

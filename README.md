@@ -4,11 +4,51 @@ End-to-end qualification for [Atto Studio](https://github.com/atto-studio), a na
 
 ## Status
 
-**Rust prototype.** The integration test combines six pinned Rust libraries in memory. It checks missing approval, a stale proposal, a fresh edit after closing a chat view and cancellation. The broader capabilities and acceptance criteria below remain design goals.
+> Status: local hardened qualification evidence bookkeeping with explicit VERIFIED / FAILED / NOT_EXECUTED classification and smoke fixtures. Nothing is published; Linux CI passed on GitHub Actions; Windows and other non-host platforms are NOT_EXECUTED.
 
-## Local checks
+## Implementation status
 
-With stable Rust and Cargo installed, run `cargo test --all-targets` from the repository root. The first build fetches pinned Git dependencies.
+- Component and integrator pins must be full 40-character lowercase Git SHAs; short SHAs, branches and tags are rejected.
+- Raw result classification maps only completed exit-0 records with non-empty argv to `VERIFIED`; queued/skipped/cancelled/failed-to-start become `NOT_EXECUTED`, completed nonzero exits become `FAILED`.
+- In-process smoke scenarios cover file/agent/terminal concurrency, incompatible protocol-version rejection and an unavailable-backend path.
+- Deterministic Markdown report with pins, platform, commands, artifacts and separate NOT_EXECUTED totals.
+- The earlier prototype's six-repository in-memory review scenario is superseded by this crate's self-contained smoke scenarios plus per-crate tests (`atto-studio.rs`, `atto-harness.rs`, `atto-agent.rs`, `atto-studio-protocol.rs`, `atto-studio-models.rs`, `atto-studio-sandbox.rs`); this crate has no Git dependencies and runs standalone.
+
+## Build and test
+
+Use a current stable Rust toolchain (verified with rustc/cargo 1.98.0):
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-targets --all-features
+```
+
+## Verification record
+
+- Date: 2026-12-20
+- Platform: macOS 26.6.2 arm64 (Apple Silicon)
+- Toolchain: rustc 1.98.0 (88d9e12ae 2026-08-18), cargo 1.98.0 (797e8a9bc 2026-08-05)
+- Implementation revision: `8f0945fc5bb1dce4ffcac5d9bf1e54e94f31947d` (this README status update is the following documentation-only commit)
+- Source audit: no `LICENSE` file added (licensing pending); `#![forbid(unsafe_code)]`; crate lints deny `clippy::all` and `missing_docs`; shell-interpolation greps clean; `src` has no `unwrap`/`expect` (test code uses `expect` only in tests).
+- Evidence labels: `VERIFIED` = command executed locally with the stated outcome; `FAILED` = executed and failed (none at final verification); `NOT_EXECUTED` = not run or not available.
+
+| Check | Outcome |
+| --- | --- |
+| Formatting: `cargo fmt --all -- --check` | VERIFIED (pass) |
+| Lints: `cargo clippy --all-targets --all-features -- -D warnings` | VERIFIED (pass) |
+| Tests: `cargo test --all-targets --all-features` | VERIFIED (7 passed, 0 failed) |
+| `attoc --check fixtures/atto/app.atto` | VERIFIED (passed) |
+| `attoc --check fixtures/atto/math.atto` | NOT_EXECUTED standalone: module file has no `main()` entrypoint |
+| GitHub Actions CI on `ubuntu-latest` | VERIFIED (run 50700521707 passed for revision `7ee997cf46e1062c381c21a1f1958db59b744e98`) |
+| Windows builds/tests | NOT_EXECUTED (no Windows runner configured) |
+
+## Known limitations and non-claims
+
+- Smoke scenarios exercise the qualification harness and fixtures, not the desktop IDE application or real external backends.
+- Fixture pins in `fixtures/evidence/smoke.json` are placeholder SHAs (such as `aaaa...` / `bbbb...`), intentionally not claims about real commits.
+- No live CI ingestion, backend provisioning or cross-repository end-to-end run is implemented; those are NOT_EXECUTED.
+
 
 ## Scope and ownership
 
